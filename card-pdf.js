@@ -26,9 +26,9 @@ export function parseStatement(pages) {
     for(const l of lines){
       const total=l.match(new RegExp('^A VOTRE (DEBIT|CR[EÉ]DIT) LE (\\d{2}/\\d{2}/\\d{4})\\s+('+amountPattern+')$','i'));
       if(total){const side=/^d/i.test(total[1])?'debit':'credit';if(settlements.some(s=>s.side===side))throw Error('Plusieurs totaux pour le même sens du relevé');const value=Math.abs(cents(total[3]));settlements.push({side,date:date(total[2]),total:side==='debit'?value:-value});continue}
-      const row=l.includes(' | ')?l.match(new RegExp('^(\\d{2}/\\d{2}/\\d{4})\\s+((?:CARTE|AVOIR)\\s+(\\d{2}/\\d{2}/\\d{2,4})\\s+.+?) \\| ('+amountPattern+')$','i')):l.match(new RegExp('^(\\d{2}/\\d{2}/\\d{4})\\s+((?:CARTE|AVOIR)\\s+(\\d{2}/\\d{2}/\\d{2,4})\\s+.+?)\\s+('+amountPattern+')$','i'));
-      if(row){const amount=/^AVOIR\b/i.test(row[2])?Math.abs(cents(row[4])):-cents(row[4]);if(!amount)throw Error('Opération à montant nul');rows.push({bookingDate:date(row[1]),purchaseDate:date(row[3]),label:row[2],amount})}
-      else if(/^\d{2}\/\d{2}\/\d{4}\s+(?:CARTE|AVOIR)\b/i.test(l))throw Error('Une opération de carte est illisible');
+      const row=l.includes(' | ')?l.match(new RegExp('^(\\d{2}/\\d{2}/\\d{4})\\s+((?:CARTE|AVOIR|ANNUL\\s+CARTE)\\s+(\\d{2}/\\d{2}/\\d{2,4})\\s+.+?) \\| ('+amountPattern+')$','i')):l.match(new RegExp('^(\\d{2}/\\d{2}/\\d{4})\\s+((?:CARTE|AVOIR|ANNUL\\s+CARTE)\\s+(\\d{2}/\\d{2}/\\d{2,4})\\s+.+?)\\s+('+amountPattern+')$','i'));
+      if(row){const amount=/^(?:AVOIR|ANNUL\s+CARTE)\b/i.test(row[2])?Math.abs(cents(row[4])):-cents(row[4]);if(!amount)throw Error('Opération à montant nul');rows.push({bookingDate:date(row[1]),purchaseDate:date(row[3]),label:row[2],amount})}
+      else if(/^\d{2}\/\d{2}\/\d{4}\s+(?:CARTE|AVOIR|ANNUL\s+CARTE)\b/i.test(l))throw Error('Une opération de carte est illisible');
     }
   }
   if(!meta||!settlements.length||!rows.length)throw Error('Relevé de carte incomplet ou non reconnu');
@@ -50,7 +50,7 @@ function groupsOf(items) {
   return groups.sort((a,b)=>b.y-a.y).map(g=>({...g,parts:g.parts.sort((a,b)=>a.x-b.x)}));
 }
 const joined=g=>g.parts.map(p=>p.str).join(' ').replace(/\s+/g,' ').trim();
-export function textLines(items){return groupsOf(items).map(g=>{const line=joined(g),last=g.parts.at(-1);if(/^\d{2}\/\d{2}\/\d{4} (?:CARTE|AVOIR) /i.test(line)&&g.parts.length>1&&new RegExp('^'+amountPattern+'$').test(last.str))return joined({parts:g.parts.slice(0,-1)})+' | '+last.str;return line})}
+export function textLines(items){return groupsOf(items).map(g=>{const line=joined(g),last=g.parts.at(-1);if(/^\d{2}\/\d{2}\/\d{4} (?:CARTE|AVOIR|ANNUL\s+CARTE) /i.test(line)&&g.parts.length>1&&new RegExp('^'+amountPattern+'$').test(last.str))return joined({parts:g.parts.slice(0,-1)})+' | '+last.str;return line})}
 export function parseCreditMutuel(pages){
  const rows=[];let account=null,opening=null,closing=null,totals=null;
  const money=new RegExp('^'+amountPattern+'$');

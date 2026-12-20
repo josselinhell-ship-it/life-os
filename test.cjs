@@ -77,6 +77,14 @@ function pdfFromLines(lines){
  let result='%PDF-1.4\n',offsets=[0];for(let i=0;i<objs.length;i++){offsets.push(Buffer.byteLength(result));result+=(i+1)+' 0 obj\n'+objs[i]+'\nendobj\n'}let xref=Buffer.byteLength(result);result+='xref\n0 6\n0000000000 65535 f \n'+offsets.slice(1).map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n'+xref+'\n%%EOF';return Buffer.from(result);
 }
 await page.locator('nav [data-tab="Wealth"]').click();
+// Verify the native dialog is triggered by both explicit user-facing buttons; no file selected on autofocus.
+await page.locator('[data-wealth="importPDF"]').click();
+assert.notEqual(await page.evaluate(()=>document.activeElement?.id),'wpdffiles');
+const pickerInput=page.locator('#wpdffiles');
+const pickerOne=page.waitForEvent('filechooser');await page.locator('[data-pdf-picker="single"]').click();const chooserOne=await pickerOne;assert.equal(chooserOne.isMultiple(),false);await chooserOne.setFiles([]);
+const pickerMany=page.waitForEvent('filechooser');await page.locator('[data-pdf-picker="multiple"]').click();const chooserMany=await pickerMany;assert.equal(chooserMany.isMultiple(),true);
+await chooserMany.setFiles([{name:'picker-test.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4')}]);await page.getByText('1 PDF sélectionné(s) · picker-test.pdf',{exact:true}).waitFor();
+await page.locator('.editor-overlay [data-v2=close]').click();
 const pdfImport=async(files)=>{await page.locator('[data-wealth="importPDF"]').click();await page.locator('#wpdffiles').setInputFiles(files);await page.locator('[data-wealth-form=pdfFiles] button[type=submit]').click();await page.getByText('Vérifier les relevés PDF').waitFor()};
 const pdf={name:'synthetic.pdf',mimeType:'application/pdf',buffer:pdfFixture()};
 

@@ -89,7 +89,15 @@ export function parseBoursoBank(pages){
  const money=new RegExp('^'+amountPattern+'$'),dateRE=/^\d{2}\/\d{2}\/\d{4}$/;
  for(let i=0;i<pages.length;i++){
   const groups=groupsOf(pages[i]),all=groups.map(joined);
-  if(!all.some(l=>/MOUVEMENTS EN EUR/i.test(l)))throw Error('Mouvements EUR non reconnus');
+  if(!all.some(l=>/MOUVEMENTS EN EUR/i.test(l))){
+   // An identified future-fee notice may follow the booked transactions on the same PDF.
+   // Never interpret announced amounts as booked movements; require the confirmed closing,
+   // same account, later period and exact pagination before skipping the appendix.
+   const pageText=all.join(' '),notice=/Récapitulatif des frais à venir suite à des\s+incidents ou irrégularités/i.test(pageText)&&/seront prélevés sur votre\s+compte le mois prochain/i.test(pageText)&&all.some(l=>/^EN EUROS$/i.test(l))&&all.some(l=>/^Libellé Quantité Montant$/i.test(l));
+   const a=all.map(l=>l.match(/\b(\d{5,})\s+\d{2}\s+EUR\s+.+?\s+du (\d{2}\/\d{2}\/\d{4}) au (\d{2}\/\d{2}\/\d{4})\s+(\d+)\s*\/\s*(\d+)$/i)).find(Boolean);
+   if(!notice||!meta||closing===null||!a||a[1]!==meta.account||+a[4]!==i+1||+a[5]!==pages.length||date(a[2])<=meta.end||date(a[3])<date(a[2]))throw Error('Mouvements EUR non reconnus');
+   continue;
+  }
   const h=all.find(l=>/\bEUR du \d{2}\/\d{2}\/\d{4} au \d{2}\/\d{2}\/\d{4}/i.test(l))?.match(/\b(\d{5,})\s+\d{2}\s+EUR du (\d{2}\/\d{2}\/\d{4}) au (\d{2}\/\d{2}\/\d{4}).*\s(\d+)\/(\d+)$/i);
   if(!h||+h[4]!==i+1||+h[5]!==pages.length)throw Error('En-tête ou pagination BoursoBank non reconnu');
   const m={account:h[1],start:date(h[2]),end:date(h[3])};if(meta&&JSON.stringify(m)!==JSON.stringify(meta))throw Error('Plusieurs comptes ou périodes dans le PDF');meta=m;

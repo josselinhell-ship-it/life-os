@@ -102,6 +102,28 @@ const mixedCard={name:'mixed-card.pdf',mimeType:'application/pdf',buffer:pdfFrom
 const mixedBank={name:'mixed-bank.pdf',mimeType:'application/pdf',buffer:pdfFromLines([
  ['40','780','01/07/2026 12345 12345 01234567890 12 EUR du 01/06/2026 au 30/06/2026 0,00 1/1'],['380','760','MOUVEMENTS EN EUR'],['380','740','Valeur'],['442','740','D\\351bit'],['506','740','Cr\\351dit'],['327','720','SOLDE AU : 31/05/2026'],['520','720','100,00'],['46','700','01/06/2026'],['120','700','Releve differe Carte 0000********1234'],['375','700','01/06/2026'],['450','700','30,00'],['46','680','01/06/2026'],['120','680','Releve differe Carte 0000********1234'],['375','680','01/06/2026'],['520','680','4,00'],['145','650','Nouveau solde en EUR :'],['520','650','74,00']
 ])};
+// Future fee appendix after a fully balanced BoursoBank statement is not a booked movement.
+const annexChecks=await page.evaluate(async()=>{
+ const {parseBoursoBank}=await import('./card-pdf.js');
+ const item=(x,y,str)=>({str,transform:[1,0,0,1,x,y],width:str.length*4});
+ const bank=[
+ item(40,780,'01/05/2026 12345 12345 01234567890 12 EUR du 01/04/2026 au 30/04/2026 0,00 1/2'),
+ item(380,760,'MOUVEMENTS EN EUR'),item(380,740,'Valeur'),item(442,740,'Débit'),item(506,740,'Crédit'),
+ item(327,720,'SOLDE AU : 31/03/2026'),item(520,720,'100,00'),
+ item(46,700,'03/04/2026'),item(120,700,'ACHAT TEST'),item(375,700,'03/04/2026'),item(450,700,'25,00'),
+ item(145,650,'Nouveau solde en EUR :'),item(520,650,'75,00')
+ ];
+ const notice=[
+ item(40,790,'Récapitulatif des frais à venir suite à des'),item(40,780,'incidents ou irrégularités'),
+ item(40,765,'Ces frais seront prélevés sur votre'),item(40,755,'compte le mois prochain.'),
+ item(40,740,'01/05/2026 12345 12345 01234567890 12 EUR AGENCE TEST du 01/05/2026 au 31/05/2026 2/2'),
+ item(40,700,'EN EUROS'),item(40,680,'Libellé Quantité Montant'),item(40,660,'Frais futurs 1 20,00'),item(40,640,'Total : 20,00')
+ ];
+ const good=parseBoursoBank([bank,notice]);
+ const rejects=(p1,p2)=>{try{parseBoursoBank([p1,p2]);return false}catch{return true}};
+ const wrong=(from,to)=>notice.map(t=>({...t,str:t.str.replace(from,to)}));
+ return [good.rows.length,good.debit,good.credit,good.closing,rejects(bank,wrong('01234567890','99999999999')),rejects(bank,wrong('2/2','1/2')),rejects(bank,wrong('01/05/2026 au 31/05/2026','01/04/2026 au 30/04/2026')),rejects(bank,wrong('Récapitulatif des frais à venir','Informations diverses')),rejects(bank.filter(t=>!/Nouveau solde/.test(t.str)),notice)];
+});assert.deepEqual(annexChecks,[1,2500,0,7500,true,true,true,true,true]);
 await pdfImport([pdf,{name:'invalid.pdf',mimeType:'application/pdf',buffer:pdfFixture('26,00')}]);
 await page.getByText('Écart entre les opérations et le total du relevé', {exact:false}).waitFor();
 await page.locator('[data-wealth=commitPDF]').click();

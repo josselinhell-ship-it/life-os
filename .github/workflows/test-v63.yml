@@ -1,0 +1,23 @@
+name: Life OS V6.3 verification verification
+on:
+  push:
+    branches: [life-os-v63-preview]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node test-v63.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-ipad-v63
+          path: '*.png'

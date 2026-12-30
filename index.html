@@ -681,6 +681,6 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-action="export"
 
 function vvalidateRestore(x){return x.profile&&typeof x.profile==='object'&&x.finance&&typeof x.finance==='object'&&['goals','projects','roadmap','week','family','health','reviews'].every(k=>x[k]===undefined||Array.isArray(x[k])&&x[k].every(v=>v&&typeof v==='object'))&&['baseline','targets','priorities'].every(k=>x.profile[k]===undefined||Array.isArray(x.profile[k]))&&Array.isArray(x.finance.envelopes)&&(!x.wealthLedger||['accounts','transactions','rules'].every(k=>Array.isArray(x.wealthLedger[k])))}
 
-</script><script src="living.js"></script><script src="health.js"></script><script src="sync.js"></script><script>
+</script><script src="living.js"></script><script src="health.js"></script><script src="sync.js"></script><script src="routines.js"></script><script>
 (async()=>{try{db=await openDB();let old=await read();if(old)data=old;saveState='Stockage local disponible'}catch(e){saveState='Stockage indisponible — exporter vos données'}render();synInit();if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{})})();
 </script></body></html>
